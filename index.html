@@ -55,6 +55,12 @@
   /* ---- card ---- */
   .card{background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);padding:15px}
   .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--ink-3);margin:0 0 2px}
+  .herotop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+  .herotop .eyebrow{margin:0}
+  .basistag{flex:none;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.07em;
+    text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .basistag.prior{color:var(--ink-3);background:var(--panel-2);border:1px solid var(--hair-2)}
+  .basistag.live{color:var(--marquee);background:rgba(255,194,77,.14);border:1px solid rgba(255,194,77,.45)}
 
   /* ---- hero prediction ---- */
   .hero{position:relative;overflow:hidden;background-color:var(--panel);
@@ -304,8 +310,14 @@
   function renderHero(s){
     var t=s.topP, b=s.bestEV, evcls=b.ev>=1?"pos":(b.ev>=0.97?"near":"");
     el("hero").style.setProperty("--glow",t.a.color);
+    var basis = s.n===0
+      ? {cls:"prior",label:"Built-in odds · 0 logged"}
+      : s.n<10
+        ? {cls:"prior",label:s.n+" logged · too few to trust"}
+        : {cls:"live",label:"Live · "+s.n+" logged"};
     el("hero").innerHTML=
-      '<p class="eyebrow">Most likely next winner</p>'+
+      '<div class="herotop"><p class="eyebrow">Most likely next winner</p>'+
+        '<span class="basistag '+basis.cls+'">'+basis.label+'</span></div>'+
       '<div class="predict">'+
         '<div class="face">'+t.a.emoji+'</div>'+
         '<div class="who"><div class="nm">'+t.a.name+'</div>'+
