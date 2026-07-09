@@ -208,6 +208,7 @@
   </section>
 
   <div class="controls">
+    <button class="btn" id="exportCsv" aria-label="Export logged races as CSV">⬇ CSV</button>
     <button class="btn" id="undo">↶ Undo last</button>
     <button class="btn warn" id="reset">Reset session</button>
   </div>
@@ -368,8 +369,9 @@
     if(!log.length){el("timeline").innerHTML='<span class="empty">Nothing logged yet — tap an animal above after a race.</span>';return;}
     var html="",last=log.slice(-18).reverse();
     last.forEach(function(e){
-      if(e.t==="a"){var a=BYKEY[e.k];html+='<span class="chip" title="'+a.name+'"><span class="dot" style="background:'+a.color+'"></span>'+a.emoji+'</span>';}
-      else{var sp=SPKEY[e.k]||{emoji:"❓",name:"special"};html+='<span class="chip sp" title="'+sp.name+'">'+sp.emoji+'</span>';}
+      var when=e.ts?new Date(e.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";
+      if(e.t==="a"){var a=BYKEY[e.k];html+='<span class="chip" title="'+a.name+(when?" · "+when:"")+'"><span class="dot" style="background:'+a.color+'"></span>'+a.emoji+'</span>';}
+      else{var sp=SPKEY[e.k]||{emoji:"❓",name:"special"};html+='<span class="chip sp" title="'+sp.name+(when?" · "+when:"")+'">'+sp.emoji+'</span>';}
     });
     el("timeline").innerHTML=html;
   }
@@ -382,10 +384,41 @@
     el("undo").disabled=state.log.length===0;
   }
 
-  function logAnimal(k){state.log.push({t:"a",k:k});save();render();}
-  function logSpecial(k){state.log.push({t:"s",k:k});save();render();}
+  function logAnimal(k){state.log.push({t:"a",k:k,ts:Date.now()});save();render();}
+  function logSpecial(k){state.log.push({t:"s",k:k,ts:Date.now()});save();render();}
   function undo(){state.log.pop();save();render();}
   function reset(){if(state.log.length&&!confirm("Clear this session's "+state.log.length+" logged races?"))return;state.log=[];save();render();}
+
+  function csvField(v){
+    v=String(v==null?"":v);
+    return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
+  }
+  function toCsv(){
+    var rows=[["timestamp_iso","race_no","type","key","name","multiplier"]];
+    var raceNo=0;
+    state.log.forEach(function(e){
+      var iso=e.ts?new Date(e.ts).toISOString():"";
+      if(e.t==="a"){
+        raceNo++;var a=BYKEY[e.k];
+        rows.push([iso,raceNo,"animal",a.key,a.name,a.m]);
+      }else{
+        var sp=SPKEY[e.k]||{name:e.k};
+        rows.push([iso,"",  "special",e.k,sp.name,""]);
+      }
+    });
+    return rows.map(function(r){return r.map(csvField).join(",");}).join("\r\n");
+  }
+  function exportCsv(){
+    if(!state.log.length){alert("Nothing logged yet — tap an animal above after a race first.");return;}
+    var csv=toCsv();
+    var blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+    var url=URL.createObjectURL(blob);
+    var stamp=new Date().toISOString().replace(/[:.]/g,"-");
+    var a=document.createElement("a");
+    a.href=url;a.download="running-animal-log-"+stamp+".csv";
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url);},2000);
+  }
 
   /* build static controls */
   var lr=el("logrow");
@@ -405,6 +438,7 @@
   el("seg").querySelectorAll("button").forEach(function(btn){
     btn.addEventListener("click",function(){state.kappa=Number(btn.dataset.k);save();render();});
   });
+  el("exportCsv").addEventListener("click",exportCsv);
   el("undo").addEventListener("click",undo);
   el("reset").addEventListener("click",reset);
 
